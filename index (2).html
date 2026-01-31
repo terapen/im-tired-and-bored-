@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#6B73FF">
+    <title>📚 Расписание</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 16px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .header h1 {
+            font-size: 1.5em;
+            margin-bottom: 4px;
+        }
+
+        .header p {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .controls {
+            padding: 12px;
+            background: white;
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 76px;
+            z-index: 99;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 20px;
+            font-size: 0.9em;
+            cursor: pointer;
+            white-space: nowrap;
+            font-weight: 600;
+            flex-shrink: 0;
+            transition: all 0.2s;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-edit {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-save {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-reset {
+            background: #f44336;
+            color: white;
+        }
+
+        .status {
+            padding: 12px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 0.9em;
+            display: none;
+            animation: slideDown 0.3s;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            display: block;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+
+        .schedule-container {
+            padding: 16px 12px 80px 12px;
+        }
+
+        .day-card {
+            background: white;
+            border-radius: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            overflow: hidden;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .day-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 16px;
+            font-size: 1.2em;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .day-toggle {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 1.2em;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .day-toggle:active {
+            transform: scale(0.9);
+        }
+
+        .day-content {
+            padding: 12px;
+            max-height: 1000px;
+            overflow: hidden;
+            transition: max-height 0.3s;
+        }
+
+        .day-content.collapsed {
+            max-height: 0;
+            padding: 0 12px;
+        }
+
+        .lesson-item {
+            background: #f8f9fa;
+            padding: 14px;
+            margin: 8px 0;
+            border-radius: 12px;
+            border-left: 4px solid #667eea;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.2s;
+        }
+
+        .lesson-item:active {
+            transform: scale(0.98);
+        }
+
+        .lesson-item.editing {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+
+        .lesson-num {
+            background: #667eea;
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9em;
+            flex-shrink: 0;
+        }
+
+        .lesson-input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            font-size: 1em;
+            font-family: inherit;
+            padding: 4px;
+        }
+
+        .lesson-input:focus {
+            outline: none;
+            background: white;
+            border-radius: 6px;
+            padding: 8px;
+        }
+
+        .lesson-input:disabled {
+            color: #333;
+        }
+
+        .time-badge {
+            background: #ffebee;
+            color: #d32f2f;
+            padding: 10px 16px;
+            margin: 12px 0 4px 0;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 1em;
+        }
+
+        .view-mode {
+            background: white;
+            padding: 12px;
+            text-align: center;
+            border-top: 2px solid #e0e0e0;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            box-shadow: 0 -2px 8px rgba(0,0,0,0.1);
+        }
+
+        .view-mode label {
+            display: inline-block;
+            margin: 0 8px;
+            font-weight: 600;
+        }
+
+        .view-mode input[type="radio"] {
+            margin-right: 4px;
+            transform: scale(1.2);
+        }
+
+        .today-highlight {
+            border: 3px solid #4CAF50;
+            box-shadow: 0 6px 16px rgba(76, 175, 80, 0.3);
+        }
+
+        .today-badge {
+            background: #4CAF50;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            margin-left: 8px;
+        }
+
+        .debug-info {
+            position: fixed;
+            bottom: 60px;
+            right: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.75em;
+            max-width: 200px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📚 Расписание уроков</h1>
+        <p>2 четверть</p>
+    </div>
+
+    <div class="controls">
+        <button class="btn btn-edit" onclick="toggleEditMode()">✏️ Редактировать</button>
+        <button class="btn btn-save" onclick="saveSchedule()">💾 Сохранить</button>
+        <button class="btn btn-reset" onclick="resetSchedule()">🔄 Сбросить</button>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div id="debugInfo" class="debug-info"></div>
+
+    <div class="schedule-container" id="scheduleContainer"></div>
+
+    <div class="view-mode">
+        <label><input type="radio" name="view" value="all" checked onchange="changeView(this.value)"> Все дни</label>
+        <label><input type="radio" name="view" value="today" onchange="changeView(this.value)"> Сегодня</label>
+        <label><input type="radio" name="view" value="tomorrow" onchange="changeView(this.value)"> Завтра</label>
+    </div>
+
+    <script>
+        let isEditMode = false;
+        let currentView = 'all';
+        let db = null;
+
+        const days = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница'];
+
+        const originalSchedule = {
+            'Понедельник': [
+                'Разговор о важном',
+                'Литературное чтение',
+                'Русский язык',
+                'Окружающий мир',
+                'Подвижные игры (Спортивная форма)'
+            ],
+            'Вторник': [
+                'Литературное чтение',
+                'Русский язык',
+                'Математика',
+                'Физическая культура'
+            ],
+            'Среда': [
+                'Математика',
+                'Русский язык',
+                'Литературное чтение',
+                'Крымоведение',
+                'Труд'
+            ],
+            'Четверг': [
+                'Математика',
+                'Окружающий мир',
+                'Русский язык',
+                'Физическая культура',
+                'Орлята России'
+            ],
+            'Пятница': [
+                'Математика',
+                'Литературное чтение',
+                'Русский язык',
+                'Музыка',
+                'ИЗО'
+            ]
+        };
+
+        const endTimes = {
+            'Понедельник': 'До 12:45',
+            'Вторник': 'До 11:40',
+            'Среда': 'До 12:45',
+            'Четверг': 'До 12:45',
+            'Пятница': 'До 12:45'
+        };
+
+        // ============================================
+        // ТРОЙНАЯ СИСТЕМА СОХРАНЕНИЯ
+        // ============================================
+
+        // 1. IndexedDB (самый надёжный)
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open('ScheduleDB', 1);
+
+                request.onerror = () => {
+                    console.error('IndexedDB ошибка:', request.error);
+                    resolve(false);
+                };
+
+                request.onsuccess = () => {
+                    db = request.result;
+                    console.log('✅ IndexedDB подключена');
+                    resolve(true);
+                };
+
+                request.onupgradeneeded = (event) => {
+                    db = event.target.result;
+                    if (!db.objectStoreNames.contains('schedule')) {
+                        db.createObjectStore('schedule', { keyPath: 'id' });
+                    }
+                };
+            });
+        }
+
+        function saveToIndexedDB(data) {
+            return new Promise((resolve) => {
+                if (!db) {
+                    resolve(false);
+                    return;
+                }
+
+                try {
+                    const transaction = db.transaction(['schedule'], 'readwrite');
+                    const store = transaction.objectStore('schedule');
+                    const request = store.put({ id: 'main', data: data });
+
+                    request.onsuccess = () => {
+                        console.log('✅ Сохранено в IndexedDB');
+                        resolve(true);
+                    };
+
+                    request.onerror = () => {
+                        console.error('❌ Ошибка IndexedDB:', request.error);
+                        resolve(false);
+                    };
+                } catch (e) {
+                    console.error('❌ IndexedDB недоступна:', e);
+                    resolve(false);
+                }
+            });
+        }
+
+        function loadFromIndexedDB() {
+            return new Promise((resolve) => {
+                if (!db) {
+                    resolve(null);
+                    return;
+                }
+
+                try {
+                    const transaction = db.transaction(['schedule'], 'readonly');
+                    const store = transaction.objectStore('schedule');
+                    const request = store.get('main');
+
+                    request.onsuccess = () => {
+                        if (request.result) {
+                            console.log('✅ Загружено из IndexedDB');
+                            resolve(request.result.data);
+                        } else {
+                            resolve(null);
+                        }
+                    };
+
+                    request.onerror = () => {
+                        console.error('❌ Ошибка чтения IndexedDB');
+                        resolve(null);
+                    };
+                } catch (e) {
+                    console.error('❌ IndexedDB недоступна:', e);
+                    resolve(null);
+                }
+            });
+        }
+
+        // 2. localStorage (запасной)
+        function saveToLocalStorage(data) {
+            try {
+                localStorage.setItem('schedule_v2', JSON.stringify(data));
+                console.log('✅ Сохранено в localStorage');
+                return true;
+            } catch (e) {
+                console.error('❌ localStorage недоступен:', e);
+                return false;
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const data = localStorage.getItem('schedule_v2');
+                if (data) {
+                    console.log('✅ Загружено из localStorage');
+                    return JSON.parse(data);
+                }
+            } catch (e) {
+                console.error('❌ Ошибка localStorage:', e);
+            }
+            return null;
+        }
+
+        // 3. Cookies (последний резерв)
+        function saveToCookies(data) {
+            try {
+                const json = JSON.stringify(data);
+                document.cookie = 'schedule_v2=' + encodeURIComponent(json) + '; max-age=' + (365*24*60*60) + '; path=/; SameSite=Lax';
+                console.log('✅ Сохранено в cookies');
+                return true;
+            } catch (e) {
+                console.error('❌ Cookies недоступны:', e);
+                return false;
+            }
+        }
+
+        function loadFromCookies() {
+            try {
+                const cookies = document.cookie.split(';');
+                for (let cookie of cookies) {
+                    const [name, value] = cookie.trim().split('=');
+                    if (name === 'schedule_v2') {
+                        console.log('✅ Загружено из cookies');
+                        return JSON.parse(decodeURIComponent(value));
+                    }
+                }
+            } catch (e) {
+                console.error('❌ Ошибка cookies:', e);
+            }
+            return null;
+        }
+
+        // УНИВЕРСАЛЬНОЕ СОХРАНЕНИЕ (пробует все 3 способа)
+        async function saveScheduleData(data) {
+            let success = false;
+
+            // Попытка 1: IndexedDB
+            success = await saveToIndexedDB(data);
+
+            // Попытка 2: localStorage
+            if (saveToLocalStorage(data)) success = true;
+
+            // Попытка 3: Cookies
+            if (saveToCookies(data)) success = true;
+
+            return success;
+        }
+
+        // УНИВЕРСАЛЬНАЯ ЗАГРУЗКА (пробует все 3 способа)
+        async function loadScheduleData() {
+            // Попытка 1: IndexedDB
+            let data = await loadFromIndexedDB();
+            if (data) return data;
+
+            // Попытка 2: localStorage
+            data = loadFromLocalStorage();
+            if (data) return data;
+
+            // Попытка 3: Cookies
+            data = loadFromCookies();
+            if (data) return data;
+
+            console.log('📝 Данных нет, используем исходное расписание');
+            return null;
+        }
+
+        // ============================================
+        // ФУНКЦИИ ПРИЛОЖЕНИЯ
+        // ============================================
+
+        function getTodayDayName() {
+            const today = new Date().getDay();
+            return today >= 1 && today <= 5 ? days[today - 1] : null;
+        }
+
+        function getTomorrowDayName() {
+            const today = new Date().getDay();
+            const tomorrow = today === 5 ? 1 : (today === 6 ? 1 : today + 1);
+            return tomorrow >= 1 && tomorrow <= 5 ? days[tomorrow - 1] : null;
+        }
+
+        async function renderSchedule() {
+            const container = document.getElementById('scheduleContainer');
+            const savedData = await loadScheduleData();
+            const schedule = savedData || originalSchedule;
+            const todayName = getTodayDayName();
+            const tomorrowName = getTomorrowDayName();
+
+            let html = '';
+
+            days.forEach((day, dayIndex) => {
+                const lessons = schedule[day] || originalSchedule[day];
+                const isToday = day === todayName;
+                const isTomorrow = day === tomorrowName;
+
+                let displayStyle = '';
+                if (currentView === 'today' && !isToday) displayStyle = 'style="display:none"';
+                if (currentView === 'tomorrow' && !isTomorrow) displayStyle = 'style="display:none"';
+
+                html += `
+                    <div class="day-card ${isToday ? 'today-highlight' : ''}" data-day="${day}" ${displayStyle}>
+                        <div class="day-header">
+                            <span>
+                                ${day}
+                                ${isToday ? '<span class="today-badge">Сегодня</span>' : ''}
+                                ${isTomorrow ? '<span class="today-badge" style="background:#FF9800">Завтра</span>' : ''}
+                            </span>
+                            <button class="day-toggle" onclick="toggleDay('${day}')">▼</button>
+                        </div>
+                        <div class="day-content" id="content-${day}">
+                            ${lessons.map((lesson, i) => `
+                                <div class="lesson-item">
+                                    <div class="lesson-num">${i + 1}</div>
+                                    <input type="text" class="lesson-input" 
+                                           data-day="${day}" data-lesson="${i}" 
+                                           value="${lesson}" disabled>
+                                </div>
+                            `).join('')}
+                            <div class="time-badge">${endTimes[day]}</div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function toggleDay(day) {
+            const content = document.getElementById(`content-${day}`);
+            content.classList.toggle('collapsed');
+        }
+
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            const btn = document.querySelector('.btn-edit');
+            const inputs = document.querySelectorAll('.lesson-input');
+
+            if (isEditMode) {
+                btn.textContent = '👁️ Просмотр';
+                btn.style.background = '#FF9800';
+                showStatus('Режим редактирования включен', 'info');
+
+                inputs.forEach(input => {
+                    input.disabled = false;
+                    input.parentElement.classList.add('editing');
+                });
+            } else {
+                btn.textContent = '✏️ Редактировать';
+                btn.style.background = '#4CAF50';
+
+                inputs.forEach(input => {
+                    input.disabled = true;
+                    input.parentElement.classList.remove('editing');
+                });
+            }
+        }
+
+        async function saveSchedule() {
+            const schedule = {};
+            const inputs = document.querySelectorAll('.lesson-input');
+
+            inputs.forEach(input => {
+                const day = input.getAttribute('data-day');
+                const lessonIndex = parseInt(input.getAttribute('data-lesson'));
+
+                if (!schedule[day]) schedule[day] = [];
+                schedule[day][lessonIndex] = input.value;
+            });
+
+            console.log('💾 Сохраняю расписание:', schedule);
+            const success = await saveScheduleData(schedule);
+
+            if (success) {
+                showStatus('✅ Расписание сохранено!', 'success');
+
+                // Проверка сохранения
+                setTimeout(async () => {
+                    const check = await loadScheduleData();
+                    if (check) {
+                        console.log('✅ Проверка: данные сохранены правильно');
+                    } else {
+                        console.error('❌ Проверка: данные НЕ сохранились!');
+                        showStatus('⚠️ Предупреждение: проверьте сохранение', 'error');
+                    }
+                }, 500);
+            } else {
+                showStatus('❌ Ошибка сохранения!', 'error');
+            }
+
+            if (isEditMode) toggleEditMode();
+        }
+
+        async function resetSchedule() {
+            if (confirm('Вернуться к исходному расписанию?\nВсе изменения будут потеряны.')) {
+                try {
+                    // Удаляем из всех хранилищ
+                    if (db) {
+                        const transaction = db.transaction(['schedule'], 'readwrite');
+                        const store = transaction.objectStore('schedule');
+                        store.delete('main');
+                    }
+                    localStorage.removeItem('schedule_v2');
+                    document.cookie = 'schedule_v2=; max-age=0; path=/';
+
+                    console.log('🔄 Все данные удалены');
+                } catch (e) {
+                    console.error('Ошибка сброса:', e);
+                }
+
+                await renderSchedule();
+                showStatus('🔄 Расписание сброшено', 'info');
+                if (isEditMode) toggleEditMode();
+            }
+        }
+
+        function changeView(view) {
+            currentView = view;
+            renderSchedule();
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+
+            setTimeout(() => {
+                status.className = 'status';
+            }, 3000);
+        }
+
+        // ============================================
+        // ИНИЦИАЛИЗАЦИЯ
+        // ============================================
+
+        window.onload = async function() {
+            console.log('🚀 Приложение запускается...');
+
+            // Инициализируем IndexedDB
+            await initDB();
+
+            // Загружаем расписание
+            await renderSchedule();
+
+            console.log('✅ Приложение готово к работе');
+
+            // Проверяем доступность хранилищ
+            const testData = { test: true };
+            const dbOk = await saveToIndexedDB(testData);
+            const lsOk = saveToLocalStorage(testData);
+            const cookieOk = saveToCookies(testData);
+
+            console.log('📊 Доступность хранилищ:');
+            console.log('  IndexedDB:', dbOk ? '✅' : '❌');
+            console.log('  localStorage:', lsOk ? '✅' : '❌');
+            console.log('  Cookies:', cookieOk ? '✅' : '❌');
+
+            if (!dbOk && !lsOk && !cookieOk) {
+                showStatus('⚠️ Внимание: сохранение может не работать!', 'error');
+            }
+        };
+    </script>
+</body>
+</html>
